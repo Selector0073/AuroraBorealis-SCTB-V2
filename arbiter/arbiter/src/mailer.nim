@@ -1,5 +1,3 @@
-# Бізнес логіка для відправки повідомлень користувачу
-
 import std/strformat
 import std/os
 # import std/httpclient     for telegram API

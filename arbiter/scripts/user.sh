@@ -1,74 +1,47 @@
 #!/usr/bin/env bash
 
-# Суворий режим виконання
 set -euo pipefail
 
-# Перевірка на виконання з правами суперкористувача (root)
-if [[ $EUID -ne 0 ]]; then
-    echo "[Критично] Цей скрипт вимагає прав суперкористувача (root)." >&2
+USER_NAME="worker"
+PASSWORD_LENGTH=24
+
+if [[ ! "$USER_NAME" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]]; then
+    echo "Помилка: некоректне ім'я користувача: '$USER_NAME'" >&2
     exit 1
 fi
 
-# Отримання вхідних даних
-read -rp "Введіть ім'я нового користувача: " USERNAME
-
-# Валідація імені користувача за допомогою стандартних регулярних виразів Linux
-if [[ ! "$USERNAME" =~ ^[a-z_][a-z0-9_-]*$ ]]; then
-    echo "[Помилка] Некоректне ім'я користувача. Дозволені лише малі латинські літери, цифри, дефіси та підкреслення." >&2
+if id "$USER_NAME" &>/dev/null; then
+    echo "Помилка: користувач '$USER_NAME' вже існує." >&2
     exit 1
 fi
 
-# Перевірка існування користувача в системі
-if id "$USERNAME" &>/dev/null; then
-    echo "[Помилка] Користувач '$USERNAME' вже існує." >&2
+# =============================================================================
+# >>> ТУТ ВАШІ КОМАНДИ ДО СТВОРЕННЯ КОРИСТУВАЧА <<<
+# (наприклад: перевірка мережі, встановлення пакетів, створення груп)
+#
+#
+# =============================================================================
+
+PASSWORD="$(LC_ALL=C tr -dc 'A-Za-z0-9!@#%^*_+=-' < /dev/urandom | head -c "$PASSWORD_LENGTH" || true)"
+
+if [[ ${#PASSWORD} -ne $PASSWORD_LENGTH ]]; then
+    echo "Помилка: не вдалося згенерувати пароль." >&2
     exit 1
 fi
 
-read -rsp "Введіть пароль для користувача: " PASSWORD
-echo
-read -rsp "Підтвердіть пароль: " PASSWORD_CONFIRM
-echo
+useradd --create-home --shell /bin/bash "$USER_NAME"
+echo "${USER_NAME}:${PASSWORD}" | chpasswd
 
-if [[ "$PASSWORD" != "$PASSWORD_CONFIRM" ]]; then
-    echo "[Помилка] Паролі не збігаються." >&2
-    exit 1
-fi
+# =============================================================================
+# >>> ТУТ ВАШІ КОМАНДИ ПІСЛЯ СТВОРЕННЯ КОРИСТУВАЧА <<<
+# (наприклад: додати SSH-ключ, додати до групи docker, налаштувати dotfiles)
+#
+#
+# =============================================================================
 
-# Визначення параметрів дистрибутиву через /etc/os-release
-if [[ -f /etc/os-release ]]; then
-    . /etc/os-release
-    OS_ID="${ID:-}"
-    # Деякі похідні дистрибутиви мають ID_LIKE (наприклад, linuxmint має id_like=ubuntu debian)
-    OS_ID_LIKE="${ID_LIKE:-}"
-else
-    echo "[Помилка] Файл /etc/os-release відсутній. Неможливо ідентифікувати дистрибутив." >&2
-    exit 1
-fi
+echo "Користувача створено."
+echo "  Ім'я:   $USER_NAME"
+echo "  Пароль: $PASSWORD"
+echo "Збережіть пароль зараз — скрипт його більше ніде не зберігає."
 
-# Створення користувача:
-# -m : створити домашню директорію (/home/username)
-# -s : встановити стандартну оболонку (bash)
-useradd -m -s /bin/bash "$USERNAME"
-echo "[Інфо] Домашню директорію для '$USERNAME' створено."
-
-# Безпечне встановлення пароля через стандартний ввід chpasswd
-echo "$USERNAME:$PASSWORD" | chpasswd
-echo "[Інфо] Пароль успішно оновлено."
-
-# Призначення прав адміністратора (sudo / wheel) залежно від сімейства ОС
-if [[ "$OS_ID" =~ ^(debian|ubuntu|linuxmint|pop|kali|raspbian)$ ]] || [[ "$OS_ID_LIKE" =~ (debian|ubuntu) ]]; then
-    usermod -aG sudo "$USERNAME"
-    ADMIN_GROUP="sudo"
-elif [[ "$OS_ID" =~ ^(fedora|rhel|centos|rocky|almalinux|fedora-asahi-remix)$ ]] || [[ "$OS_ID_LIKE" =~ (rhel|fedora) ]]; then
-    usermod -aG wheel "$USERNAME"
-    ADMIN_GROUP="wheel"
-else
-    echo "[Попередження] Невідомий дистрибутив ($OS_ID). Групу адміністраторів не призначено автоматично."
-    ADMIN_GROUP=""
-fi
-
-if [[ -n "$ADMIN_GROUP" ]]; then
-    echo "[Інфо] Користувача '$USERNAME' успішно додано до адміністративної групи '$ADMIN_GROUP'."
-fi
-
-echo "[Успіх] Обліковий запис '$USERNAME' повністю налаштований."
+unset PASSWORD

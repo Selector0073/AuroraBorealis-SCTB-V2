@@ -1,5 +1,3 @@
-# Бізнес логіка для конфігурації
-
 import std/strformat
 import std/os
 import std/strutils

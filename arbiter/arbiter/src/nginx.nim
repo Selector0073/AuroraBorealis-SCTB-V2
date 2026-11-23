@@ -1,5 +1,3 @@
-# Бізнес логіка для nginx
-
 import std/strformat
 import std/os
 import std/strutils

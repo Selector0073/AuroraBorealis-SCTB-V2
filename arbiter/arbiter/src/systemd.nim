@@ -1,5 +1,3 @@
-# Бізнес логіка для systemd
-
 import std/strformat
 import std/os
 import std/strutils
@@ -64,7 +62,7 @@ proc delete_systemd*(name: string) =
 
 
 
-#* ---------
+#* ---
 
 
 
