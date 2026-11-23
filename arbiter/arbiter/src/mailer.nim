@@ -93,6 +93,7 @@ proc get_queue_element(): Option[Message] =
 
 proc send_to_app(msg: Message): bool =
     try:
+        echo msg
         # TODO: Відправка повідомлення в додаток
         return true
     except CatchableError:
