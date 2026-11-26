@@ -34,11 +34,13 @@ proc open_db(): DbConn =
     result.exec(CREATE_TABLE_SQL)
 
 
+
 proc save_data(process_name, process_cpu, process_ram: string, process_time: DateTime) =
     let db = open_db()
     defer: db.close()
     db.exec(sql"INSERT INTO metrics (name, cpu, ram, time) VALUES (?, ?, ?, ?, ?);",
             $process_name, process_cpu, process_ram, $process_time)
+
 
 
 proc get_cpu_usage(process_name: string): string =
@@ -53,6 +55,7 @@ proc get_cpu_usage(process_name: string): string =
     return output.strip()
 
 
+
 proc get_ram_usage(process_name: string): string =
     if has_forbidden_chars(process_name):
         send_msg("error", "You tried to enter an invalid name.", "metric/get_ram_usage")
@@ -65,6 +68,7 @@ proc get_ram_usage(process_name: string): string =
     return output.strip()
 
 
+
 proc clear_data(max_age: Duration) =
     let db = open_db()
     defer: db.close()
@@ -73,6 +77,11 @@ proc clear_data(max_age: Duration) =
     db.exec(sql"DELETE FROM metrics WHERE time < ?;", cutoff_time)
 
 
+
+## Returns stored metrics for a process.
+##
+## Arguments:
+##   - ``process_name``: process to look up.
 proc get_data*(process_name: string) =
     discard
 
