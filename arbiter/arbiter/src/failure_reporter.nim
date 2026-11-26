@@ -6,6 +6,12 @@ import mailer
 import systemd
 
 
+## Entry point of the failure reporter.
+##
+## Reads the failed unit name from the first CLI argument, fetches its last
+## 15 log lines and sends an ``error`` notification describing the crash.
+##
+## Exits with code ``1`` when the unit name argument is missing or empty.
 proc main() =
     if paramCount() < 1:
         stderr.writeLine("Error: failed unit name is required as argument 1")
@@ -24,4 +30,3 @@ proc main() =
 
 when isMainModule:
     main()
-
