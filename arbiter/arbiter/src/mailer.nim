@@ -11,9 +11,9 @@ import std/strutils
 
 let HOME = getEnv("HOME")
 const APP_NAME {.strdefine.} = "varden"
-const QUEUE_FILE = "db.db"
+const DB_NAME = "db.db"
 
-let queue_file_path = fmt"{HOME}/.config/{APP_NAME}/{QUEUE_FILE}"
+let db_file_path = fmt"{HOME}/.config/{APP_NAME}/{DB_NAME}"
 
 type
     Category = enum
@@ -31,7 +31,7 @@ type
 
 
 
-const createTableSql = sql"""
+const CREATE_TABLE_SQL = sql"""
     CREATE TABLE IF NOT EXISTS queue (
         id         INTEGER PRIMARY KEY AUTOINCREMENT,
         category   TEXT    NOT NULL CHECK (category IN ('info', 'warning', 'error')),
@@ -43,8 +43,8 @@ const createTableSql = sql"""
 
 
 proc open_db(): DbConn =
-    result = open(queue_file_path, "", "", "")
-    result.exec(createTableSql)
+    result = open(db_file_path, "", "", "")
+    result.exec(CREATE_TABLE_SQL)
 
 
 proc add_to_queue(msg: Message) =

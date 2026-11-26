@@ -26,10 +26,30 @@ fi
 
 
 #* Create config
+read -r -p "How long should metrics be retained: " metric_max_age_sec
 echo "\
-project_name = ${PROJECT_NAME}
-host_id_like = ${HOST_ID_LIKE}
-version = ${VERSION}" > config.toml
+project_name=${PROJECT_NAME}
+host_id_like=${HOST_ID_LIKE}
+version=${VERSION}
+processes=
+last_metric_clean=0
+metric_max_age_sec=${metric_max_age_sec}
+" > config.toml
+
+
+#* Failure reporter
+echo "\
+[Unit]
+Description=Failure Reporter for %i
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/arbiter/failure_reporter "%i"
+" > /etc/systemd/system/failure_reporter@.service
+
+sudo systemctl daemon-reload
+sudo systemctl enable --now failure_reporter@.service
 
 
 #* Update system

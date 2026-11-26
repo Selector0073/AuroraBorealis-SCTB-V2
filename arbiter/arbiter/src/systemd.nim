@@ -3,12 +3,19 @@ import std/os
 import std/strutils
 import std/osproc
 
+import common
+import mailer
+
 const SYSTEMD_DIR = "/etc/systemd/system"
 
 proc create_systemd*(name, user, working_dir, exec_start: string, restart_sec, is_max_memmory: int32) =
     let memory_max =
-        if is_max_memmory > 0: fmt"MemoryMax={is_max_memmory}"
+        if is_max_memmory > 0: fmt"MemoryMax={is_max_memmory}M"
         else: ""
+
+    if has_forbidden_chars(name):
+        send_msg("error", "You tried to create a service with an invalid name", "systemd/create_systemd")
+        raise newException(ValueError, "You tried to create a service with an invalid name")
 
     let config = fmt"""
 [Unit]

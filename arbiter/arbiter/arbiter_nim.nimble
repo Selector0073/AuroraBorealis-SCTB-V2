@@ -5,7 +5,7 @@ author        = "AuroraBorealis"
 description   = "arbiter nim part"
 license       = "MIT"
 srcDir        = "src"
-bin           = @["arbiter_updater", "connector", "mailer"]
+bin           = @["arbiter_updater", "connector", "mailer", "metric", "failure-reporter"]
 
 
 # Dependencies
