@@ -18,6 +18,13 @@ const
 
 
 
+## Downloads the latest release archive for the project.
+##
+## Downloads ``arbiter.tar.gz`` from the project's latest GitHub release into
+## ``./latest/`` and returns the path to the saved file.
+##
+## Returns the destination path of the downloaded archive. Raises an
+## ``IOError`` (and sends an ``error`` notification) when the download fails.
 proc download_latest*(): string =
     let url = &"https://github.com/{USERNAME}/{REPO}/releases/latest/download/{DOWNLOAD_FILE}"
     let destPath = "latest" / DOWNLOAD_FILE
@@ -44,6 +51,13 @@ proc download_latest*(): string =
 
 
 
+## Returns the tag name of the latest GitHub release.
+##
+## Queries the GitHub releases API for the repository and parses the
+## ``tag_name`` field.
+##
+## Returns the latest release tag as a string. An ``error`` notification is
+## sent when the request or parse fails.
 proc get_latest_version*(): string =
     let client = newHttpClient()
     defer: client.close()
@@ -58,7 +72,14 @@ proc get_latest_version*(): string =
 
 
 
-proc is_need_update*(): bool = 
+## Compares the running version with the latest GitHub release.
+##
+## Reads the locally configured ``version`` and compares it with
+## ``get_latest_version``.
+##
+## Returns ``true`` when the configured version differs from the latest
+## release (an update is needed), ``false`` otherwise.
+proc is_need_update*(): bool =
     if get_latest_version() == read_conf("version"):
         return false
     else:
@@ -66,33 +87,39 @@ proc is_need_update*(): bool =
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+## Runs a shell command in a working directory.
+##
+## Arguments:
+##   - ``workDir``: working directory for the command.
+##   - ``args``:    command line (joined and properly quoted).
+##
+## Returns the command output and exit code.
 proc sh(workDir: string, args: varargs[string]): tuple[output: string, exitCode: int] =
     execCmdEx(quoteShellCommand(@args), workingDir = workDir)
 
+
+
+## Reports a fatal update error and stops execution.
+##
+## Sends an ``error`` notification and raises an ``IOError`` with ``msg``.
+##
+## Arguments:
+##   - ``msg``: error message describing the failure.
 proc fail(msg: string) {.noreturn.} =
     send_msg("error", msg, "arbiter_updater.nim/unpack_update")
     raise newException(IOError, msg)
 
+
+
+## Validates that an archive entry path is safe.
+##
+## Rejects empty entries, absolute paths, paths that traverse ``..`` or
+## contain ``..`` segments.
+##
+## Arguments:
+##   - ``entry``: path as listed inside the archive.
+##
+## Returns ``true`` when the entry is safe to extract.
 proc isSafeEntry(entry: string): bool =
     let e = entry.strip(chars = {'\r', '\n'})
     if e.len == 0 or e.startsWith("/") or e.isAbsolute: return false
@@ -100,6 +127,17 @@ proc isSafeEntry(entry: string): bool =
         if part == "..": return false
     true
 
+
+
+## Atomically replaces ``dst`` with ``src``.
+##
+## Copies ``src`` into a temporary ``dst.new`` and renames it over ``dst``, so
+## the target is never left half-written and works even when ``dst`` is a
+## running executable.
+##
+## Arguments:
+##   - ``src``: source file.
+##   - ``dst``: destination file to overwrite.
 proc atomicCopy(src, dst: string) =
     ## Копіюємо в тимчасовий файл і робимо rename. Це працює навіть
     ## якщо dst - запущений виконуваний файл (без "Text file busy").
@@ -107,6 +145,15 @@ proc atomicCopy(src, dst: string) =
     copyFileWithPermissions(src, tmp)
     moveFile(tmp, dst)
 
+
+
+## Runs the test suite in a freshly unpacked tree.
+##
+## Prefers ``nimble test`` when a ``.nimble`` file exists, otherwise compiles
+## and runs every ``tests/t*.nim`` file. Calls ``fail`` on any test error.
+##
+## Arguments:
+##   - ``latest``: directory of the unpacked release.
 proc runTests(latest: string) =
     if findExe("nim") == "":
         fail("nim not found in PATH")
@@ -134,6 +181,14 @@ proc runTests(latest: string) =
     finally:
         removeDir(tmpOut)
 
+
+
+## Verifies and applies a newly downloaded release over the running tree.
+##
+## Validates the archive (safe paths, no sym/hard links), unpacks it into
+## ``./latest/``, runs the tests and then atomically replaces each file under
+## the current working directory with its unpacked counterpart. On any error
+## the previous files are restored from a backup directory.
 proc unpack_update*() =
     let
         root = getCurrentDir()
