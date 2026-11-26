@@ -3,7 +3,7 @@ import std/os
 # import std/httpclient     for telegram API
 import std/times
 import db_connector/db_sqlite
-import std/options 
+import std/options
 import std/strutils
 
 # import conf       to check where to send messages
@@ -42,9 +42,11 @@ const CREATE_TABLE_SQL = sql"""
     );"""
 
 
+
 proc open_db(): DbConn =
     result = open(db_file_path, "", "", "")
     result.exec(CREATE_TABLE_SQL)
+
 
 
 proc add_to_queue(msg: Message) =
@@ -54,19 +56,22 @@ proc add_to_queue(msg: Message) =
             $msg.category, msg.message, msg.module, msg.log, $msg.created_on)
 
 
+
 proc remove_from_queue(id: int64) =
     let db = open_db()
     defer: db.close()
     db.exec(sql"DELETE FROM queue WHERE id = ?;", $id)
 
 
-proc parseMessage(row: Row): Message =
+
+proc parse_message(row: Row): Message =
     result.id = parseBiggestInt(row[0])
     result.category = parseEnum[Category](row[1])
     result.message = row[2]
     result.module = row[3]
     result.log = row[4]
     result.created_on = fromUnix(parseBiggestInt(row[5])).utc()
+
 
 
 proc get_queue_element(): Option[Message] =
@@ -83,11 +88,7 @@ proc get_queue_element(): Option[Message] =
     if rows.len == 0:
         return none(Message)
 
-    return some(parseMessage(rows[0]))
-
-
-
-#* ---
+    return some(parse_message(rows[0]))
 
 
 
@@ -98,6 +99,7 @@ proc send_to_app(msg: Message): bool =
         return true
     except CatchableError:
         return false
+
 
 
 proc flush_queue(): bool =
@@ -111,6 +113,18 @@ proc flush_queue(): bool =
         remove_from_queue(msg.id)
 
 
+
+## Queues a notification message for later delivery.
+##
+## First tries to flush any pending messages and deliver ``message_input``
+## immediately. If delivery fails the message is persisted to the queue for a
+## later flush.
+##
+## Arguments:
+##   - ``category_input``: one of ``\"info\"``, ``\"warning\"`` or ``\"error\"``.
+##   - ``message_input``:  human-readable notification text.
+##   - ``module_input``:   source module that raised the notification.
+##   - ``log_input``:      optional diagnostics/log payload (default empty).
 proc send_msg*(category_input, message_input, module_input: string, log_input = "") =
     let msg = Message(
         category: parseEnum[Category](category_input),
@@ -127,10 +141,5 @@ proc send_msg*(category_input, message_input, module_input: string, log_input = 
 
 
 
-#* ---
-
-
-
 when isMainModule:
     discard flush_queue()
-
