@@ -1,9 +1,12 @@
+#! Need recheck
+
 import std/strformat
 import std/os
 import std/osproc
 import std/times
 import db_connector/db_sqlite
 import std/strutils
+import std/json
 
 import conf
 import mailer
@@ -78,12 +81,34 @@ proc clear_data(max_age: Duration) =
 
 
 
-## Returns stored metrics for a process.
+## Returns stored metrics for a process as JSON, ready for charting.
 ##
 ## Arguments:
 ##   - ``process_name``: process to look up.
-proc get_data*(process_name: string) =
-    discard
+##
+## Returns a JSON object: ``{"name": "...", "count": n, "metrics": [{"cpu", "ram", "drive", "time"}, ...]}``
+## Metrics are ordered by time ascending (oldest first).
+proc get_data*(process_name: string): JsonNode =
+    let db = open_db()
+    defer: db.close()
+
+    var metrics = newJArray()
+    for row in db.fastRows(
+        sql"SELECT cpu, ram, drive, time FROM metrics WHERE name = ? ORDER BY time ASC;",
+        process_name
+    ):
+        metrics.add(%*{
+            "cpu":   row[0],
+            "ram":   row[1],
+            "drive": row[2],
+            "time":  row[3]
+        })
+
+    result = %*{
+        "name":    process_name,
+        "count":   metrics.len,
+        "metrics": metrics
+    }
 
 
 
