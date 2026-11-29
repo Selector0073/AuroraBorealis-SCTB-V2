@@ -1,257 +1,10 @@
+use super::{App, MetricTarget, Page, SERVERS, server_target, service_target};
+use crate::validators::{self, FormKind, FormState};
 use crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEventKind};
-use ratatui::layout::{Position, Rect};
-
-use crate::{
-    backend::{self, ServerProfile, ServiceProfile},
-    forms::{self, FormKind, FormState},
-};
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Page {
-    Overview,
-    Servers,
-    Services,
-    Activity,
-    Metrics,
-}
-
-impl Page {
-    pub(crate) const ALL: [Page; 5] = [
-        Page::Overview,
-        Page::Servers,
-        Page::Services,
-        Page::Activity,
-        Page::Metrics,
-    ];
-
-    pub(crate) fn title(self) -> &'static str {
-        match self {
-            Page::Overview => "Overview",
-            Page::Servers => "Servers",
-            Page::Services => "Services",
-            Page::Activity => "Activity",
-            Page::Metrics => "Metrics",
-        }
-    }
-
-    pub(crate) fn shortcut(self) -> char {
-        match self {
-            Page::Overview => '1',
-            Page::Servers => '2',
-            Page::Services => '3',
-            Page::Activity => '4',
-            Page::Metrics => '5',
-        }
-    }
-}
-
-pub(crate) struct App {
-    pub(crate) page: Page,
-    pub(crate) selected: usize,
-    pub(crate) show_help: bool,
-    pub(crate) nav_area: Rect,
-    pub(crate) list_area: Option<Rect>,
-    pub(crate) list_start_y: u16,
-    pub(crate) popup_target: Option<MetricTarget>,
-    pub(crate) popup_selected: usize,
-    pub(crate) popup_actions_area: Option<Rect>,
-    pub(crate) metric_target: Option<MetricTarget>,
-    pub(crate) profiles: Vec<ServerProfile>,
-    pub(crate) services: Vec<ServiceProfile>,
-    pub(crate) stored_services: Vec<ServiceProfile>,
-    pub(crate) form: Option<FormState>,
-    pub(crate) form_fields_area: Option<Rect>,
-    pub(crate) form_save_area: Option<Rect>,
-    pub(crate) notice: Option<String>,
-    pub(crate) registration_status: Option<String>,
-    registration_rx: Option<Receiver<RegistrationEvent>>,
-}
-
-enum RegistrationEvent {
-    Status(&'static str),
-    Finished(Result<(Vec<ServerProfile>, String), String>),
-}
-
-impl Default for App {
-    fn default() -> Self {
-        let stored_services = backend::load_services();
-        let mut services = sample_services();
-        services.extend(stored_services.clone());
-        Self {
-            page: Page::Overview,
-            selected: 0,
-            show_help: false,
-            nav_area: Rect::default(),
-            list_area: None,
-            list_start_y: 0,
-            popup_target: None,
-            popup_selected: 0,
-            popup_actions_area: None,
-            metric_target: None,
-            profiles: Vec::new(),
-            services,
-            stored_services,
-            form: None,
-            form_fields_area: None,
-            form_save_area: None,
-            notice: None,
-            registration_status: None,
-            registration_rx: None,
-        }
-    }
-}
-
-pub(crate) const SERVERS: [Server; 3] = [
-    Server {
-        name: "production-eu",
-        address: "192.0.2.14",
-        status: "Online",
-        cpu: 24,
-        memory: 61,
-        disk: 38,
-    },
-    Server {
-        name: "staging-us",
-        address: "198.51.100.8",
-        status: "Online",
-        cpu: 12,
-        memory: 43,
-        disk: 52,
-    },
-    Server {
-        name: "worker-01",
-        address: "203.0.113.27",
-        status: "Restarting",
-        cpu: 87,
-        memory: 78,
-        disk: 64,
-    },
-];
-
-pub(crate) struct Server {
-    pub(crate) name: &'static str,
-    pub(crate) address: &'static str,
-    pub(crate) status: &'static str,
-    pub(crate) cpu: u16,
-    pub(crate) memory: u16,
-    pub(crate) disk: u16,
-}
-
-fn sample_services() -> Vec<ServiceProfile> {
-    vec![
-        ServiceProfile {
-            name: "website".into(),
-            server: "production-eu".into(),
-            domain: "aurora.example.com".into(),
-            status: "Running".into(),
-            cpu: 32,
-            memory: 25,
-            disk: 16,
-        },
-        ServiceProfile {
-            name: "api".into(),
-            server: "production-eu".into(),
-            domain: "api.aurora.example.com".into(),
-            status: "Running".into(),
-            cpu: 22,
-            memory: 38,
-            disk: 10,
-        },
-        ServiceProfile {
-            name: "preview".into(),
-            server: "staging-us".into(),
-            domain: "preview.example.com".into(),
-            status: "Running".into(),
-            cpu: 17,
-            memory: 21,
-            disk: 8,
-        },
-        ServiceProfile {
-            name: "jobs".into(),
-            server: "worker-01".into(),
-            domain: "-".into(),
-            status: "Starting".into(),
-            cpu: 65,
-            memory: 34,
-            disk: 3,
-        },
-    ]
-}
-
-#[derive(Clone)]
-pub(crate) struct MetricTarget {
-    pub(crate) kind: &'static str,
-    pub(crate) name: String,
-    pub(crate) metrics: [f64; 3],
-}
+use ratatui::layout::Position;
 
 impl App {
-    pub(crate) fn start_server_registration(&mut self, profile: ServerProfile, form: FormState) {
-        let (sender, receiver) = mpsc::channel();
-        let mut profiles = self.profiles.clone();
-        profiles.push(profile.clone());
-        self.registration_rx = Some(receiver);
-        self.registration_status = Some("Mock: validating server details...".into());
-        self.form = Some(form);
-
-        thread::spawn(move || {
-            for status in [
-                "Mock: opening SSH connection...",
-                "Mock: checking Aurora agent response...",
-                "Mock: adding server to this session...",
-            ] {
-                let _ = sender.send(RegistrationEvent::Status(status));
-                thread::sleep(Duration::from_millis(700));
-            }
-            let _ = sender.send(RegistrationEvent::Finished(Ok((
-                profiles,
-                format!("{} added for this session (mock)", profile.name),
-            ))));
-        });
-    }
-
-    pub(crate) fn poll_registration(&mut self) {
-        let Some(receiver) = self.registration_rx.take() else {
-            return;
-        };
-        loop {
-            match receiver.try_recv() {
-                Ok(RegistrationEvent::Status(status)) => {
-                    self.registration_status = Some(status.into());
-                }
-                Ok(RegistrationEvent::Finished(Ok((profiles, message)))) => {
-                    self.profiles = profiles;
-                    self.form = None;
-                    self.registration_status = None;
-                    self.notice = Some(message);
-                    return;
-                }
-                Ok(RegistrationEvent::Finished(Err(error))) => {
-                    if let Some(form) = self.form.as_mut() {
-                        form.error = Some(error);
-                    }
-                    self.registration_status = None;
-                    return;
-                }
-                Err(TryRecvError::Empty) => {
-                    self.registration_rx = Some(receiver);
-                    return;
-                }
-                Err(TryRecvError::Disconnected) => {
-                    if let Some(form) = self.form.as_mut() {
-                        form.error = Some("Server registration stopped unexpectedly".into());
-                    }
-                    self.registration_status = None;
-                    return;
-                }
-            }
-        }
-    }
-
     pub(crate) fn handle_key(&mut self, code: KeyCode, modifiers: KeyModifiers) -> bool {
-        if self.registration_rx.is_some() {
-            return false;
-        }
         if self.form.is_some() {
             self.handle_form_key(code);
             return false;
@@ -282,11 +35,17 @@ impl App {
             KeyCode::Char('?') => self.show_help = !self.show_help,
             KeyCode::Char('a') if self.page == Page::Servers => {
                 self.notice = None;
-                self.form = Some(FormState::server());
+                if self.registration_rx.is_some() {
+                    self.notice = Some("Server addition is already in progress".into());
+                } else {
+                    self.form = Some(FormState::server());
+                }
             }
             KeyCode::Char('a') if self.page == Page::Services => {
                 self.notice = None;
-                if self.profiles.is_empty() {
+                if self.service_rx.is_some() {
+                    self.notice = Some("Service creation is already in progress".into());
+                } else if self.profiles.is_empty() {
                     self.notice = Some("Add an SSH-connected server first".into());
                 } else {
                     self.form = Some(FormState::service());
@@ -312,13 +71,16 @@ impl App {
             self.form = None;
             return;
         }
+        if self.registration_rx.is_some() || self.service_rx.is_some() {
+            return;
+        }
         if matches!(code, KeyCode::Tab | KeyCode::Enter) {
             let done = self
                 .form
                 .as_ref()
                 .is_some_and(|form| form.active + 1 == form.fields.len());
             if done {
-                forms::submit_form(self);
+                validators::submit_form(self);
             } else if let Some(form) = self.form.as_mut() {
                 form.active += 1;
                 form.error = None;
@@ -423,11 +185,13 @@ impl App {
         if self.form.is_some() {
             if let MouseEventKind::Down(MouseButton::Left) = event.kind {
                 let position = Position::new(event.column, event.row);
-                if self
+                if self.form_area.is_some_and(|area| !area.contains(position)) {
+                    self.form = None;
+                } else if self
                     .form_save_area
                     .is_some_and(|area| area.contains(position))
                 {
-                    forms::submit_form(self);
+                    validators::submit_form(self);
                 } else if let Some(area) = self.form_fields_area {
                     if area.contains(position) {
                         if let Some(form) = self.form.as_mut() {
@@ -436,7 +200,9 @@ impl App {
                     }
                 }
             }
-            return;
+            if self.form.is_some() {
+                return;
+            }
         }
         if self.popup_target.is_some() {
             if let MouseEventKind::Down(MouseButton::Left) = event.kind {
@@ -486,29 +252,3 @@ impl App {
         }
     }
 }
-
-fn server_target(index: usize) -> MetricTarget {
-    let server = &SERVERS[index];
-    MetricTarget {
-        kind: "Server",
-        name: server.name.to_string(),
-        metrics: [server.cpu as f64, server.memory as f64, server.disk as f64],
-    }
-}
-
-fn service_target(service: &ServiceProfile) -> MetricTarget {
-    MetricTarget {
-        kind: "Service",
-        name: service.name.clone(),
-        metrics: [
-            service.cpu as f64,
-            service.memory as f64,
-            service.disk as f64,
-        ],
-    }
-}
-use std::{
-    sync::mpsc::{self, Receiver, TryRecvError},
-    thread,
-    time::Duration,
-};

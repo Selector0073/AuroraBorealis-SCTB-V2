@@ -1,7 +1,7 @@
 mod app;
 mod backend;
-mod forms;
 mod ui;
+mod validators;
 
 use std::{error::Error, io, time::Duration};
 
@@ -67,6 +67,7 @@ fn run_app(terminal: &mut Terminal<CrosstermBackend<io::Stdout>>) -> AppResult<(
     let mut app = App::default();
     loop {
         app.poll_registration();
+        app.poll_service_creation();
         terminal.draw(|frame| draw(frame, &mut app))?;
         if event::poll(Duration::from_millis(200))? {
             match event::read()? {
