@@ -78,7 +78,7 @@ release-app: cleaner
 	@echo "Not ready"
 
 app-run:
-	@echo "Not ready"
+	@cd client && cargo run
 
 app-test: 
 	@echo "Not ready"
