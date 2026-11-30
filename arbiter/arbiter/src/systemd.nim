@@ -1,5 +1,3 @@
-#! Need recheck
-
 import std/strformat
 import std/os
 import std/strutils
@@ -12,13 +10,6 @@ const SYSTEMD_DIR = "/etc/systemd/system"
 
 
 ## Creates a systemd unit file for the given service.
-##
-## Writes ``/etc/systemd/system/<name>.service`` describing a simple,
-## on-failure-restarting service bound to ``user`` and ``working_dir`` and
-## started with ``exec_start``. A restart delay of ``restart_sec`` seconds is
-## used and, when ``is_max_memmory`` is greater than zero, the memory of the
-## service is capped at that many MiB. The name must be a valid unit name
-## (see ``has_forbidden_chars``).
 ##
 ## Arguments:
 ##   - ``name``:        service (unit) name, used in the file name.
@@ -71,11 +62,6 @@ WantedBy=multi-user.target
 
 ## Reads a systemd unit file.
 ##
-## With the default ``param = "all"`` the whole contents of
-## ``/etc/systemd/system/<name>.service`` is returned. With any other
-## ``param`` the value of the first matching ``key=value`` directive line is
-## returned.
-##
 ## Arguments:
 ##   - ``name``:  service (unit) name.
 ##   - ``param``: ``"all"`` to read the whole file, or the directive key.
@@ -109,9 +95,6 @@ proc read_systemd*(name: string, param = "all"): string =
 
 ## Updates a single directive of an existing systemd unit file.
 ##
-## Every line containing ``param`` is replaced by ``param=new_value`` in
-## ``/etc/systemd/system/<name>.service``.
-##
 ## Arguments:
 ##   - ``name``:      service (unit) name.
 ##   - ``param``:     directive key to match.
@@ -140,8 +123,6 @@ proc update_systemd*(name, param, new_value: string): int =
 
 ## Removes a systemd unit file.
 ##
-## Deletes ``/etc/systemd/system/<name>.service``.
-##
 ## Arguments:
 ##   - ``name``: service (unit) name.
 ##
@@ -160,15 +141,6 @@ proc delete_systemd*(name: string): int =
 
 
 
-## Runs a ``systemctl`` command for a service and standardises the result.
-##
-## Arguments:
-##   - ``name``: service (unit) name.
-##   - ``args``: systemctl sub-commands, e.g. ``["daemon-reload"]`` or
-##     ``["restart", "--now"]``.
-##
-## Returns the systemctl exit code (``0`` = success). On a non-zero exit an
-## ``error`` notification is sent via ``send_msg``.
 proc run_systemctl(name: string, args: openArray[string]): int =
     let cmd =
         if name.len > 0: "systemctl " & args.join(" ") & " " & name & ".service"
@@ -182,9 +154,6 @@ proc run_systemctl(name: string, args: openArray[string]): int =
 
 ## Reloads the systemd daemon configuration.
 ##
-## Re-runs ``systemctl daemon-reload`` so recently created or edited unit
-## files are picked up.
-##
 ## Returns ``0`` on success, or the non-zero command exit code, sending an
 ## ``error`` notification on failure.
 proc reload_systemd*(): int =
@@ -193,8 +162,6 @@ proc reload_systemd*(): int =
 
 
 ## Re-enables and starts a systemd service.
-##
-## Runs ``systemctl reenable --now <name>.service``.
 ##
 ## Arguments:
 ##   - ``name``: service (unit) name.
@@ -208,10 +175,6 @@ proc reenable_systemd*(name: string): int =
 
 ## Restarts a running systemd service.
 ##
-## Runs ``systemctl restart <name>.service`` (dropping ``--now`` which is a
-## no-op for an already-active service). Use ``reenable_systemd`` to also
-## install the unit before starting it.
-##
 ## Arguments:
 ##   - ``name``: service (unit) name.
 ##
@@ -223,8 +186,6 @@ proc restart_systemd*(name: string): int =
 
 
 ## Disables and stops a systemd service.
-##
-## Runs ``systemctl disable --now <name>.service``.
 ##
 ## Arguments:
 ##   - ``name``: service (unit) name.
@@ -238,8 +199,6 @@ proc disable_systemd*(name: string): int =
 
 ## Enables and starts a systemd service.
 ##
-## Runs ``systemctl enable --now <name>.service``.
-##
 ## Arguments:
 ##   - ``name``: service (unit) name.
 ##
@@ -251,8 +210,6 @@ proc enable_systemd*(name: string): int =
 
 
 ## Returns the most recent ``amount`` log lines of a service.
-##
-## Runs ``journalctl -u <name>.service -n <amount>`` without following.
 ##
 ## Arguments:
 ##   - ``name``:   service (unit) name.
@@ -270,8 +227,6 @@ proc view_logs_systemd*(name: string, amount: int32): string =
 
 
 ## Returns the current activation state of a service.
-##
-## Runs ``systemctl show -p ActiveState --value <name>.service``.
 ##
 ## Arguments:
 ##   - ``name``: service (unit) name.

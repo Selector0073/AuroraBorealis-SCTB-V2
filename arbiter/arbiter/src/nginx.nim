@@ -14,13 +14,6 @@ const
 
 ## Generates an nginx virtual server config for a domain.
 ##
-## Writes a site config to ``/etc/nginx/sites-available/<domain>`` that
-## redirects plain-HTTP to HTTPS and proxies the HTTPS site to a local
-## application listening on ``port``. The TLS certificate files are looked up
-## under ``/etc/letsencrypt/live/<ssl>/``. Optional tuning directives are
-## only emitted when their value is greater than zero (or, for the log/len
-## auth options, when a non-empty string is passed).
-##
 ## Arguments:
 ##   - ``domain``:        server_name (and config file name).
 ##   - ``ssl``:           letsencrypt certificate name.
@@ -151,11 +144,6 @@ server {{
 
 ## Reads an nginx site config.
 ##
-## With the default ``param = "all"`` the whole file
-## ``/etc/nginx/sites-available/<domain>`` is returned. With any other
-## ``param`` the value of the first matching ``key=value`` directive line is
-## returned.
-##
 ## Arguments:
 ##   - ``domain``: site (domain) name.
 ##   - ``param``:  ``"all"`` to read the whole file, or a directive key.
@@ -189,9 +177,6 @@ proc read_nginx*(domain: string, param = "all"): string =
 
 ## Replaces occurrences of a value inside an nginx site config.
 ##
-## Every line containing ``old_value`` is replaced with ``new_value`` in
-## ``/etc/nginx/sites-available/<domain>``.
-##
 ## Arguments:
 ##   - ``domain``:    site (domain) name.
 ##   - ``old_value``: substring to match.
@@ -219,9 +204,6 @@ proc update_nginx*(domain, old_value, new_value: string): int =
 
 ## Removes an nginx site config.
 ##
-## Deletes ``/etc/nginx/sites-available/<domain>`` (the enabled symlink is
-## not touched).
-##
 ## Arguments:
 ##   - ``domain``: site (domain) name.
 ##
@@ -241,8 +223,6 @@ proc delete_nginx*(domain: string): int =
 
 ## Validates the nginx configuration.
 ##
-## Runs ``nginx -t`` and returns its output and exit code.
-##
 ## Returns a tuple of the stripped output and the exit code (``0`` = valid).
 proc test_nginx*(): tuple[output: string, code: int] =
     let (output, code) = execCmdEx("nginx -t")
@@ -251,9 +231,6 @@ proc test_nginx*(): tuple[output: string, code: int] =
 
 
 ## Reloads nginx after validating the config.
-##
-## Runs ``nginx -t`` first and only reloads ``nginx.service`` when the
-## config is valid.
 ##
 ## Returns ``0`` on success, or the non-zero error code (a notification is
 ## sent when the reload itself fails).
@@ -270,9 +247,6 @@ proc reload_nginx*(): int =
 
 ## Restarts nginx after validating the config.
 ##
-## Runs ``nginx -t`` first and only fully restarts ``nginx.service`` when the
-## config is valid (a full restart drops active connections).
-##
 ## Returns ``0`` on success, or the non-zero error code (a notification is
 ## sent when the restart itself fails).
 proc restart_nginx*(): int =
@@ -288,8 +262,6 @@ proc restart_nginx*(): int =
 
 ## Starts the nginx service.
 ##
-## Runs ``systemctl start nginx.service``.
-##
 ## Returns ``0`` on success, or the non-zero command exit code (a
 ## notification is sent on failure).
 proc start_nginx*(): int =
@@ -302,8 +274,6 @@ proc start_nginx*(): int =
 
 ## Stops the nginx service.
 ##
-## Runs ``systemctl stop nginx.service``.
-##
 ## Returns ``0`` on success, or the non-zero command exit code (a
 ## notification is sent on failure).
 proc stop_nginx*(): int =
@@ -315,9 +285,6 @@ proc stop_nginx*(): int =
 
 
 ## Enables (symlinks) a site and reloads nginx.
-##
-## Links ``sites-available/<domain>`` to ``sites-enabled/<domain>`` and
-## reloads nginx. If nginx fails to reload the symlink is rolled back.
 ##
 ## Arguments:
 ##   - ``domain``: site (domain) name.
@@ -342,8 +309,6 @@ proc enable_site*(domain: string): int =
 
 
 ## Disables (removes the symlink) a site and reloads nginx.
-##
-## Removes ``sites-enabled/<domain>`` and reloads nginx.
 ##
 ## Arguments:
 ##   - ``domain``: site (domain) name.
@@ -390,8 +355,6 @@ proc view_logs*(kind: string = "error", amount: int32 = 100): string =
 
 
 ## Returns a short nginx status summary.
-##
-## Combines the service activation state with the result of ``nginx -t``.
 ##
 ## Returns a multi-line string with the service state and config check.
 proc view_status*(): string =

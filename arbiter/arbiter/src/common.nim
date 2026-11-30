@@ -16,10 +16,6 @@ const FORBIDDEN_CHARS: set[char] = {
 
 ## Checks whether a string is safe to use as a service/process name.
 ##
-## A name is considered unsafe when it is empty, contains a control
-## character, a non-ASCII character, any char in ``FORBIDDEN_CHARS``, or is
-## the special ``.`` / ``..`` entry.
-##
 ## Arguments:
 ##   - ``name``: string to validate.
 ##
@@ -45,9 +41,6 @@ func has_forbidden_chars*(name: string): bool =
 
 
 ## Returns the list of watched process names from the config.
-##
-## Reads the ``processes`` directive and splits it on commas. Empty elements
-## are retained in the order they appear.
 ##
 ## Returns a sequence of process names.
 proc get_processes*(): seq[string] =

@@ -69,9 +69,6 @@ arbiter-test-run: release-arbiter
 	docker exec single-use-os systemctl is-system-running --wait >/dev/null 2>&1 || true; \
 	docker exec -it single-use-os bash -l || true
 
-arbiter-test: 
-	@echo "Not ready"
-
 
 
 release-app: cleaner
@@ -81,7 +78,7 @@ app-run:
 	@cd client && cargo run
 
 app-test: 
-	@echo "Not ready"
+	@cd client && cargo clippy
 
 
 
