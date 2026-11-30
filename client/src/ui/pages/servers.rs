@@ -37,7 +37,6 @@ pub(super) fn render_servers(frame: &mut Frame, app: &mut App, area: Rect) {
                 Cell::from(server.name.as_str()),
                 Cell::from("-"),
                 Cell::from("-"),
-                Cell::from("-"),
                 Cell::from("Available"),
             ])
             .style(style),
@@ -49,14 +48,10 @@ pub(super) fn render_servers(frame: &mut Frame, app: &mut App, area: Rect) {
             Constraint::Length(18),
             Constraint::Length(7),
             Constraint::Length(7),
-            Constraint::Length(7),
             Constraint::Min(12),
         ],
     )
-    .header(
-        Row::new(["SERVER", "CPU", "RAM", "DISK", "STATUS"])
-            .style(Style::default().fg(Color::Cyan)),
-    )
+    .header(Row::new(["SERVER", "CPU", "RAM", "STATUS"]).style(Style::default().fg(Color::Cyan)))
     .block(block);
     frame.render_widget(table, area);
 }
