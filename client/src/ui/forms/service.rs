@@ -27,14 +27,10 @@ pub(super) fn render_service_form(
         "Restart delay (sec)",
         "Memory limit (MiB, 0 = none)",
     ];
-    let steps = [
-        "Service creation steps",
-        "1. Validate the selected server and service settings.",
-        "2. Remote service creation is unavailable until the client transport and agent API are defined.",
-        "3. No remote command is sent by this client.",
-    ];
     let width = 60.min(area.width.saturating_sub(4));
-    let info_rows = 3 + steps.len();
+    // Keep the modal compact so all seven inputs fit at the minimum terminal height.
+    // Longer explanatory text wrapped into extra rows and could hide the bottom fields.
+    let info_rows = 3;
     let error_rows = wrapped_rows(form.error.as_deref(), width);
     let height = (info_rows + labels.len() + 2 + error_rows + 2)
         .min(area.height.saturating_sub(2) as usize) as u16;
@@ -66,16 +62,11 @@ pub(super) fn render_service_form(
             Style::default().fg(Color::Gray),
         ),
         Line::styled(
-            "The request is validated locally; remote creation is currently unavailable.",
+            "No command is sent until gRPC is connected.",
             Style::default().fg(Color::Gray),
         ),
         Line::raw(""),
     ];
-    lines.extend(
-        steps
-            .iter()
-            .map(|step| Line::styled(*step, Style::default().fg(Color::Gray))),
-    );
     for (index, (label, value)) in labels.iter().zip(&form.fields).enumerate() {
         let value = if index == 0 {
             value
@@ -91,7 +82,7 @@ pub(super) fn render_service_form(
     }
     lines.push(Line::raw(""));
     lines.push(Line::styled(
-        "[ Save ]",
+        "[ Submit ]",
         Style::default()
             .fg(Color::Green)
             .add_modifier(Modifier::BOLD),

@@ -18,14 +18,10 @@ pub(super) fn render_server_form(
     form_save_area: &mut Option<Rect>,
 ) {
     let labels = ["Name", "WireGuard address", "gRPC port"];
-    let steps = [
-        "Registration steps",
-        "1. Enter the server's private WireGuard address and planned gRPC port.",
-        "2. Save this endpoint profile locally; WireGuard must be configured separately.",
-        "3. The gRPC connection and Arbiter API are not implemented yet.",
-    ];
     let width = 60.min(area.width.saturating_sub(4));
-    let info_rows = 3 + steps.len();
+    // Keep the modal compact so every input remains visible at the minimum terminal height.
+    // Long architecture notes made Paragraph wrap and pushed the fields below the popup.
+    let info_rows = 3;
     let error_rows = wrapped_rows(form.error.as_deref(), width);
     let height = (info_rows + labels.len() + 2 + error_rows + 2)
         .min(area.height.saturating_sub(2) as usize) as u16;
@@ -57,22 +53,17 @@ pub(super) fn render_server_form(
             Style::default().fg(Color::Gray),
         ),
         Line::styled(
-            "Stores a future gRPC endpoint; it does not start WireGuard or connect.",
+            "No server is registered until gRPC is connected.",
             Style::default().fg(Color::Gray),
         ),
         Line::raw(""),
     ];
-    lines.extend(
-        steps
-            .iter()
-            .map(|step| Line::styled(*step, Style::default().fg(Color::Gray))),
-    );
     for (index, (label, value)) in labels.iter().zip(&form.fields).enumerate() {
         lines.push(field_line(index, label, value, form.active));
     }
     lines.push(Line::raw(""));
     lines.push(Line::styled(
-        "[ Save ]",
+        "[ Submit ]",
         Style::default()
             .fg(Color::Green)
             .add_modifier(Modifier::BOLD),
