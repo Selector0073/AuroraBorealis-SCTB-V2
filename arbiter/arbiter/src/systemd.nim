@@ -142,6 +142,10 @@ proc delete_systemd*(name: string): int =
 
 
 proc run_systemctl(name: string, args: openArray[string]): int =
+    if name.len > 0 and has_forbidden_chars(name):
+        send_msg("error", "You tried to control a service with an invalid name", "systemd/run_systemctl")
+        return 1
+
     let cmd =
         if name.len > 0: "systemctl " & args.join(" ") & " " & name & ".service"
         else: "systemctl " & args.join(" ")
@@ -217,6 +221,9 @@ proc enable_systemd*(name: string): int =
 ##
 ## Returns the stripped log output (empty string when the command raises).
 proc view_logs_systemd*(name: string, amount: int32): string =
+    if has_forbidden_chars(name):
+        send_msg("error", "You tried to read logs of a service with an invalid name", "systemd/view_logs_systemd")
+        return ""
     try:
         let (output, _) = execCmdEx(fmt"journalctl -u {name}.service -n {amount}")
         return output.strip()
@@ -234,6 +241,9 @@ proc view_logs_systemd*(name: string, amount: int32): string =
 ## Returns the stripped state (e.g. ``active``, ``failed``) or an empty
 ## string when the command raises.
 proc view_status_systemd*(name: string): string =
+    if has_forbidden_chars(name):
+        send_msg("error", "You tried to read the state of a service with an invalid name", "systemd/view_status_systemd")
+        return ""
     try:
         let (output, _) = execCmdEx(fmt"systemctl show -p ActiveState --value {name}.service")
         return output.strip()

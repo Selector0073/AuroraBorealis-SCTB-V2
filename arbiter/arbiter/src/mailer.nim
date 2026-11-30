@@ -116,10 +116,6 @@ proc flush_queue(): bool =
 
 ## Queues a notification message for later delivery.
 ##
-## First tries to flush any pending messages and deliver ``message_input``
-## immediately. If delivery fails the message is persisted to the queue for a
-## later flush.
-##
 ## Arguments:
 ##   - ``category_input``: one of ``\"info\"``, ``\"warning\"`` or ``\"error\"``.
 ##   - ``message_input``:  human-readable notification text.

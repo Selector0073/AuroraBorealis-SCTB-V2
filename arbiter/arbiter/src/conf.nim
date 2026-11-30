@@ -8,9 +8,6 @@ const APP_NAME {.strdefine.} = "varden"
 
 ## Appends a new ``key=value`` directive to the config file.
 ##
-## The line is appended to ``$HOME/.config/<app>/config.toml`` without
-## touching existing directives.
-##
 ## Arguments:
 ##   - ``param``: directive key.
 ##   - ``value``: directive value.
@@ -22,10 +19,6 @@ proc add_conf*(param, value: string) =
 
 
 ## Reads directives from the config file.
-##
-## With the default ``param = "all"`` the whole ``config.toml`` is returned.
-## With any other ``param`` the value of the first matching ``key=value``
-## line is returned.
 ##
 ## Arguments:
 ##   - ``param``: ``"all"`` to read the whole file, or a directive key.
@@ -43,9 +36,6 @@ proc read_conf*(param = "all"): string =
 
 
 ## Replaces the value of an existing directive in the config file.
-##
-## Every ``param=...`` line in ``config.toml`` is reset to
-## ``param=new_value``. Passing an empty ``new_value`` blanks the line.
 ##
 ## Arguments:
 ##   - ``param``:     directive key to match.

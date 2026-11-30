@@ -1,5 +1,3 @@
-#! Need recheck
-
 import std/strformat
 import std/os
 import std/osproc
@@ -39,9 +37,12 @@ proc open_db(): DbConn =
 
 
 proc save_data(process_name, process_cpu, process_ram: string, process_time: DateTime) =
+    if has_forbidden_chars(process_name):
+        send_msg("error", "You tried to enter an invalid name.", "metric/save_data")
+        raise newException(ValueError, "You tried to enter an invalid name.")
     let db = open_db()
     defer: db.close()
-    db.exec(sql"INSERT INTO metrics (name, cpu, ram, time) VALUES (?, ?, ?, ?, ?);",
+    db.exec(sql"INSERT INTO metrics (name, cpu, ram, time) VALUES (?, ?, ?, ?);",
             $process_name, process_cpu, process_ram, $process_time)
 
 
@@ -89,6 +90,10 @@ proc clear_data(max_age: Duration) =
 ## Returns a JSON object: ``{"name": "...", "count": n, "metrics": [{"cpu", "ram", "drive", "time"}, ...]}``
 ## Metrics are ordered by time ascending (oldest first).
 proc get_data*(process_name: string): JsonNode =
+    if has_forbidden_chars(process_name):
+        send_msg("error", "You tried to enter an invalid name.", "metric/get_data")
+        raise newException(ValueError, "You tried to enter an invalid name.")
+
     let db = open_db()
     defer: db.close()
 

@@ -4,6 +4,7 @@ import std/strutils
 import std/osproc
 
 import mailer
+import common
 
 const
     SYSTEMD_DIR = "/etc/nginx/sites-available"
@@ -37,6 +38,10 @@ proc create_nginx*(domain, ssl: string, port: int32,
                     gzip_min_length: int32 = 0,
                     proxy_buffering_off: int32 = 0,
                     access_log: string = "", error_log: string = "", auth_basic_file: string = ""): int =
+
+    if has_forbidden_chars(domain):
+        send_msg("error", "You tried to create a site with an invalid domain", "nginx/create_nginx")
+        return 1
 
     let body_size =
         if client_max_body_mb > 0: fmt"    client_max_body_size {client_max_body_mb}m;"
