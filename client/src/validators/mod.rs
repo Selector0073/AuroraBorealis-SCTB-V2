@@ -18,13 +18,7 @@ impl FormState {
     pub(crate) fn server() -> Self {
         Self {
             kind: FormKind::Server,
-            fields: vec![
-                String::new(),
-                String::new(),
-                "2222".into(),
-                "root".into(),
-                String::new(),
-            ],
+            fields: vec![String::new(), "10.8.0.1".into(), "8443".into()],
             active: 0,
             error: None,
         }
@@ -49,7 +43,7 @@ impl FormState {
 }
 
 mod server;
-mod service;
+pub(crate) mod service;
 
 pub(crate) fn submit_form(app: &mut App) {
     let Some(form) = app.form.take() else { return };

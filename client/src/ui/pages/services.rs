@@ -3,14 +3,26 @@ use ratatui::{
     Frame,
     layout::{Constraint, Rect},
     style::{Color, Modifier, Style},
-    widgets::{Row, Table},
+    widgets::{Paragraph, Row, Table},
 };
 
+// TODO(gRPC): populate this page from Arbiter. App.services currently starts empty, so this page
+// shows an unavailable message. get_processes() returns configured watched names, not all systemd
+// units; reconcile that list with created units first.
 pub(super) fn render_services(frame: &mut Frame, app: &mut App, area: Rect) {
     let block = panel("SERVICES");
     let inner = block.inner(area);
     app.list_area = Some(inner);
     app.list_start_y = inner.y.saturating_add(1);
+    if app.services.is_empty() {
+        frame.render_widget(
+            Paragraph::new("Service data is unavailable until the Arbiter gRPC API is connected.")
+                .style(Style::default().fg(Color::Gray))
+                .block(block),
+            area,
+        );
+        return;
+    }
     let rows = app.services.iter().enumerate().map(|(index, service)| {
         let style = if index == app.selected {
             Style::default()

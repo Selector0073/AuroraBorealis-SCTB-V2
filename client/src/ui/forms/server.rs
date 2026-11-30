@@ -6,45 +6,45 @@ use ratatui::{
     widgets::{Block, Borders, Clear, Paragraph, Wrap},
 };
 
-use crate::{app::App, validators::FormState};
+use crate::ui::components::{centered_popup, field_line, wrapped_rows};
+use crate::validators::FormState;
 
-pub(super) fn render_server_form(frame: &mut Frame, app: &mut App, area: Rect, form: &FormState) {
-    let labels = [
-        "Name",
-        "Host / IP",
-        "SSH port",
-        "SSH user",
-        "Private key path",
-    ];
+pub(super) fn render_server_form(
+    frame: &mut Frame,
+    area: Rect,
+    form: &FormState,
+    form_area: &mut Option<Rect>,
+    form_fields_area: &mut Option<Rect>,
+    form_save_area: &mut Option<Rect>,
+) {
+    let labels = ["Name", "WireGuard address", "gRPC port"];
     let steps = [
         "Registration steps",
-        "1. Validate required fields, host/user syntax, port, and duplicate host/port.",
-        "2. Simulate opening an SSH connection (no network request).",
-        "3. Simulate an Aurora agent check (no command is sent).",
-        "4. Add the profile to this session only; it is not saved to disk.",
+        "1. Enter the server's private WireGuard address and planned gRPC port.",
+        "2. Save this endpoint profile locally; WireGuard must be configured separately.",
+        "3. The gRPC connection and Arbiter API are not implemented yet.",
     ];
     let width = 60.min(area.width.saturating_sub(4));
-    let status_rows = usize::from(app.registration_status.is_some()) * 2;
-    let info_rows = 3 + steps.len() + status_rows;
+    let info_rows = 3 + steps.len();
     let error_rows = wrapped_rows(form.error.as_deref(), width);
     let height = (info_rows + labels.len() + 2 + error_rows + 2)
         .min(area.height.saturating_sub(2) as usize) as u16;
     let popup = centered_popup(area, width, height);
-    app.form_area = Some(popup);
+    *form_area = Some(popup);
 
     let block = Block::default()
-        .title("Register SSH server")
+        .title("Add server profile")
         .borders(Borders::ALL)
         .border_style(Style::default().fg(Color::Cyan));
     let inner = block.inner(popup);
     let fields_y = inner.y.saturating_add(info_rows as u16);
-    app.form_fields_area = Some(Rect::new(
+    *form_fields_area = Some(Rect::new(
         inner.x,
         fields_y,
         inner.width,
         labels.len() as u16,
     ));
-    app.form_save_area = Some(Rect::new(
+    *form_save_area = Some(Rect::new(
         inner.x,
         fields_y.saturating_add(labels.len() as u16 + 1),
         inner.width,
@@ -57,7 +57,7 @@ pub(super) fn render_server_form(frame: &mut Frame, app: &mut App, area: Rect, f
             Style::default().fg(Color::Gray),
         ),
         Line::styled(
-            "Mock demo only: no SSH connection or persistent save is performed.",
+            "Stores a future gRPC endpoint; it does not start WireGuard or connect.",
             Style::default().fg(Color::Gray),
         ),
         Line::raw(""),
@@ -67,15 +67,6 @@ pub(super) fn render_server_form(frame: &mut Frame, app: &mut App, area: Rect, f
             .iter()
             .map(|step| Line::styled(*step, Style::default().fg(Color::Gray))),
     );
-    if let Some(status) = &app.registration_status {
-        lines.push(Line::styled(
-            format!("[in progress] {status}"),
-            Style::default()
-                .fg(Color::Yellow)
-                .add_modifier(Modifier::BOLD),
-        ));
-        lines.push(Line::raw(""));
-    }
     for (index, (label, value)) in labels.iter().zip(&form.fields).enumerate() {
         lines.push(field_line(index, label, value, form.active));
     }
@@ -98,33 +89,4 @@ pub(super) fn render_server_form(frame: &mut Frame, app: &mut App, area: Rect, f
         Paragraph::new(lines).wrap(Wrap { trim: true }).block(block),
         popup,
     );
-}
-
-fn field_line(index: usize, label: &str, value: &str, active: usize) -> Line<'static> {
-    let marker = if index == active { ">" } else { " " };
-    let style = if index == active {
-        Style::default()
-            .fg(Color::Cyan)
-            .add_modifier(Modifier::BOLD)
-    } else {
-        Style::default().fg(Color::White)
-    };
-    Line::styled(format!("{marker} {label}: {value}"), style)
-}
-
-fn centered_popup(area: Rect, width: u16, height: u16) -> Rect {
-    Rect::new(
-        area.x + (area.width - width) / 2,
-        area.y + (area.height - height) / 2,
-        width,
-        height,
-    )
-}
-
-fn wrapped_rows(error: Option<&str>, width: u16) -> usize {
-    error.map_or(0, |text| {
-        text.chars()
-            .count()
-            .div_ceil(width.saturating_sub(6).max(1) as usize)
-    })
 }

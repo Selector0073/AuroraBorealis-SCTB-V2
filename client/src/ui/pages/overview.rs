@@ -1,5 +1,5 @@
 use super::activity::render_activity;
-use crate::app::SERVERS;
+use crate::app::App;
 use crate::ui::components::panel;
 use ratatui::{
     Frame,
@@ -9,7 +9,8 @@ use ratatui::{
     widgets::{Paragraph, Row, Table},
 };
 
-pub(super) fn render_overview(frame: &mut Frame, area: Rect) {
+// TODO(gRPC): replace unavailable placeholders with Arbiter server, service, and alert data.
+pub(super) fn render_overview(frame: &mut Frame, _app: &App, area: Rect) {
     let rows = Layout::default()
         .direction(Direction::Vertical)
         .constraints([Constraint::Length(5), Constraint::Min(10)])
@@ -23,9 +24,9 @@ pub(super) fn render_overview(frame: &mut Frame, area: Rect) {
         ])
         .split(rows[0]);
     let stats = [
-        ("SERVERS ONLINE", "2 / 3", Color::Green),
-        ("ACTIVE SERVICES", "4", Color::Cyan),
-        ("ALERTS TODAY", "1", Color::Yellow),
+        ("SERVERS", "Unavailable", Color::Green),
+        ("SERVICES", "Unavailable", Color::Cyan),
+        ("ALERTS", "Unavailable", Color::Yellow),
     ];
     for (area, (label, value, color)) in cards.iter().zip(stats) {
         frame.render_widget(
@@ -44,10 +45,11 @@ pub(super) fn render_overview(frame: &mut Frame, area: Rect) {
         .direction(Direction::Horizontal)
         .constraints([Constraint::Percentage(57), Constraint::Percentage(43)])
         .split(rows[1]);
-    let server_rows = SERVERS
-        .iter()
-        .take(3)
-        .map(|s| Row::new(vec![s.name, s.address, s.status]));
+    let server_rows = [Row::new([
+        "Server data is unavailable until gRPC is connected.",
+        "",
+        "",
+    ])];
     frame.render_widget(
         Table::new(
             server_rows,

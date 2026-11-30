@@ -1,7 +1,4 @@
-use crate::{
-    app::{App, SERVERS},
-    ui::components::panel,
-};
+use crate::{app::App, ui::components::panel};
 use ratatui::{
     Frame,
     layout::{Constraint, Rect},
@@ -14,29 +11,20 @@ pub(super) fn render_servers(frame: &mut Frame, app: &mut App, area: Rect) {
     let inner = block.inner(area);
     app.list_area = Some(inner);
     app.list_start_y = inner.y.saturating_add(1);
-    let mut rows = SERVERS
-        .iter()
-        .enumerate()
-        .map(|(index, server)| {
-            let style = if index == app.selected {
-                Style::default()
-                    .fg(Color::Cyan)
-                    .add_modifier(Modifier::BOLD)
-            } else {
-                Style::default()
-            };
-            Row::new(vec![
-                Cell::from(server.name),
-                Cell::from(format!("{}%", server.cpu)),
-                Cell::from(format!("{}%", server.memory)),
-                Cell::from(format!("{}%", server.disk)),
-                Cell::from(server.status),
-            ])
-            .style(style)
-        })
-        .collect::<Vec<_>>();
+    if app.profiles.is_empty() {
+        frame.render_widget(
+            ratatui::widgets::Paragraph::new(
+                "Server data is unavailable until the Arbiter gRPC API is connected.",
+            )
+            .style(Style::default().fg(Color::Gray))
+            .block(block),
+            area,
+        );
+        return;
+    }
+    let mut rows = Vec::new();
     for (index, server) in app.profiles.iter().enumerate() {
-        let selected = SERVERS.len() + index == app.selected;
+        let selected = index == app.selected;
         let style = if selected {
             Style::default()
                 .fg(Color::Cyan)
@@ -50,7 +38,7 @@ pub(super) fn render_servers(frame: &mut Frame, app: &mut App, area: Rect) {
                 Cell::from("-"),
                 Cell::from("-"),
                 Cell::from("-"),
-                Cell::from("Connected"),
+                Cell::from("Available"),
             ])
             .style(style),
         );

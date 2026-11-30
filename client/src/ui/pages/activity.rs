@@ -3,24 +3,17 @@ use ratatui::{
     Frame,
     layout::Rect,
     style::{Color, Style},
-    text::{Line, Span},
     widgets::Paragraph,
 };
 
+// Current problem: Arbiter can deliver/queue notifications but has no event-history read API.
+// Add a server-side listing operation and gRPC response before replacing this placeholder.
 pub(super) fn render_activity(frame: &mut Frame, area: Rect) {
-    let lines = vec![
-        Line::from(vec![
-            Span::styled("* ", Style::default().fg(Color::Green)),
-            Span::raw("website is healthy    production-eu | 2m ago"),
-        ]),
-        Line::from(vec![
-            Span::styled("* ", Style::default().fg(Color::Yellow)),
-            Span::raw("worker-01 restarted    worker-01 | 18m ago"),
-        ]),
-        Line::from(vec![
-            Span::styled("* ", Style::default().fg(Color::Cyan)),
-            Span::raw("SSL certificate renewed | 1h ago"),
-        ]),
-    ];
-    frame.render_widget(Paragraph::new(lines).block(panel("RECENT ACTIVITY")), area);
+    let lines = "Activity history is not available yet. Events will appear here when the agent API provides them.";
+    frame.render_widget(
+        Paragraph::new(lines)
+            .style(Style::default().fg(Color::Gray))
+            .block(panel("ACTIVITY (NOT IMPLEMENTED)")),
+        area,
+    );
 }

@@ -16,10 +16,10 @@ pub(super) fn render_page(frame: &mut Frame, app: &mut App, area: Rect) {
     let (subtitle, title) = match app.page {
         Page::Overview => (
             "Here is what is happening across your infrastructure.",
-            "Good evening, Alex",
+            "Infrastructure overview",
         ),
         Page::Servers => (
-            "Connected hosts. Press a to register an SSH agent.",
+            "Server data is unavailable until the Arbiter gRPC API is connected.",
             "Servers",
         ),
         Page::Services => (
@@ -49,7 +49,7 @@ pub(super) fn render_page(frame: &mut Frame, app: &mut App, area: Rect) {
     );
 
     match app.page {
-        Page::Overview => overview::render_overview(frame, chunks[1]),
+        Page::Overview => overview::render_overview(frame, app, chunks[1]),
         Page::Servers => servers::render_servers(frame, app, chunks[1]),
         Page::Services => services::render_services(frame, app, chunks[1]),
         Page::Activity => activity::render_activity(frame, chunks[1]),

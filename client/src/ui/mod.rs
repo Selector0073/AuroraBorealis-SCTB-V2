@@ -12,6 +12,9 @@ mod components;
 mod forms;
 mod pages;
 
+const MIN_TERMINAL_WIDTH: u16 = 76;
+const MIN_TERMINAL_HEIGHT: u16 = 22;
+
 pub(crate) fn draw(frame: &mut Frame, app: &mut App) {
     let area = frame.area();
     app.list_area = None;
@@ -19,7 +22,8 @@ pub(crate) fn draw(frame: &mut Frame, app: &mut App) {
     app.form_fields_area = None;
     app.form_save_area = None;
     app.form_area = None;
-    if area.width < 76 || area.height < 22 {
+    // Stop before laying out the panels when the terminal cannot fit their minimum sizes.
+    if area.width < MIN_TERMINAL_WIDTH || area.height < MIN_TERMINAL_HEIGHT {
         frame.render_widget(
             Paragraph::new("Terminal too small. Resize to at least 76 x 22.")
                 .style(Style::default().fg(Color::Gray))
@@ -40,14 +44,54 @@ pub(crate) fn draw(frame: &mut Frame, app: &mut App) {
     render_sidebar(frame, app, body[0]);
     render_page(frame, app, body[1]);
     render_footer(frame, root[1], app);
-    if let Some(form) = app.form.clone() {
-        forms::render(frame, app, area, &form);
-    } else if let Some(target) = app.popup_target.clone() {
-        render_action_popup(frame, app, area, &target);
+    // A form is the topmost modal, so render it instead of the action popup when both exist.
+    if app.form.is_some() {
+        // Borrow the form for reading and its layout slots for writing as separate App fields.
+        // This lets the renderer reuse the existing form value without cloning it every frame.
+        let App {
+            form,
+            profiles,
+            form_area,
+            form_fields_area,
+            form_save_area,
+            ..
+        } = app;
+        // Re-check the optional field after splitting App into disjoint field borrows.
+        if let Some(form) = form.as_ref() {
+            forms::render(
+                frame,
+                area,
+                form,
+                profiles,
+                form_area,
+                form_fields_area,
+                form_save_area,
+            );
+        }
+    // Only show the action popup when there is no form modal.
+    } else if app.popup_target.is_some() {
+        // Borrow the selected target and update the popup hit area independently; no target clone
+        // is needed just to render the same popup again on the next frame.
+        let App {
+            popup_target,
+            popup_selected,
+            popup_actions_area,
+            ..
+        } = app;
+        // Re-check the optional target after splitting the App field borrows.
+        if let Some(target) = popup_target.as_ref() {
+            render_action_popup(frame, area, target, *popup_selected, popup_actions_area);
+        }
     }
 }
 
-fn render_action_popup(frame: &mut Frame, app: &mut App, area: Rect, target: &MetricTarget) {
+fn render_action_popup(
+    frame: &mut Frame,
+    area: Rect,
+    target: &MetricTarget,
+    selected: usize,
+    actions_area: &mut Option<Rect>,
+) {
     let width = 46.min(area.width.saturating_sub(4));
     let height = 8.min(area.height.saturating_sub(4));
     let popup = Rect::new(
@@ -61,7 +105,7 @@ fn render_action_popup(frame: &mut Frame, app: &mut App, area: Rect, target: &Me
         .borders(Borders::ALL)
         .border_style(Style::default().fg(Color::Cyan));
     let inner = block.inner(popup);
-    app.popup_actions_area = Some(Rect::new(
+    *actions_area = Some(Rect::new(
         inner.x,
         inner.y.saturating_add(2),
         inner.width,
@@ -69,12 +113,8 @@ fn render_action_popup(frame: &mut Frame, app: &mut App, area: Rect, target: &Me
     ));
 
     let action = |index: usize, label: &'static str| {
-        let marker = if app.popup_selected == index {
-            "> "
-        } else {
-            "  "
-        };
-        let style = if app.popup_selected == index {
+        let marker = if selected == index { "> " } else { "  " };
+        let style = if selected == index {
             Style::default()
                 .fg(Color::Cyan)
                 .add_modifier(Modifier::BOLD)
@@ -117,10 +157,13 @@ fn render_sidebar(frame: &mut Frame, app: &mut App, area: Rect) {
         ]));
     }
     lines.push(Line::raw(""));
-    lines.push(Line::styled("CONNECTED", Style::default().fg(Color::Gray)));
-    lines.push(Line::raw("* 3 servers"));
+    lines.push(Line::styled("CONNECTION", Style::default().fg(Color::Gray)));
+    lines.push(Line::raw(format!(
+        "* {} servers available",
+        app.profiles.len()
+    )));
     lines.push(Line::styled(
-        "Last sync: just now",
+        "Agent data unavailable",
         Style::default().fg(Color::Gray),
     ));
     frame.render_widget(Paragraph::new(lines), area);

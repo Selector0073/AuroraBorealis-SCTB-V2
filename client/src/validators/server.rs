@@ -10,46 +10,47 @@ pub(super) fn submit(app: &mut App, form: FormState) {
     }
 }
 
+/// Validates the server form fields in this order:
+///
+/// - `fields[0]` — display name; must not be empty after trimming.
+/// - `fields[1]` — planned WireGuard hostname/IP; must use the accepted ASCII
+///   hostname/address characters and start with an alphanumeric character or `[`.
+/// - `fields[2]` — planned gRPC port; must parse as a non-zero `u16` (1–65535).
+/// - The address/port pair must not already exist in the profiles currently loaded in memory.
+///
+/// TODO(gRPC): profiles are currently unavailable, so duplicate checks cannot compare against
+/// Arbiter's registered servers yet. This also does not verify DNS, WireGuard connectivity, or
+/// whether a gRPC server is listening at the endpoint.
 fn validate(app: &App, form: &FormState) -> Result<ServerProfile, String> {
     let name = form.fields[0].trim();
-    let host = form.fields[1].trim();
-    let port = form.fields[2].parse::<u16>().ok().filter(|port| *port > 0);
-    let username = form.fields[3].trim();
-    let key_path = form.fields[4].trim();
+    let wireguard_address = form.fields[1].trim();
+    let grpc_port = form.fields[2].parse::<u16>().ok().filter(|port| *port > 0);
 
-    if name.is_empty() || host.is_empty() || username.is_empty() || key_path.is_empty() {
+    if name.is_empty() || wireguard_address.is_empty() {
         return Err("Fill in all server fields".into());
     }
-    if !host
+    // TODO: Replace this character allowlist with structural IP/hostname validation. It currently
+    // rejects obvious illegal characters but can accept malformed bracket/colon combinations.
+    if !wireguard_address
         .chars()
         .all(|c| c.is_ascii_alphanumeric() || ".:-_[]".contains(c))
-        || !host
+        || !wireguard_address
             .chars()
             .next()
             .is_some_and(|c| c.is_ascii_alphanumeric() || c == '[')
     {
-        return Err("Host must be a hostname or IP address".into());
+        return Err("WireGuard address must be a hostname or IP address".into());
     }
-    if username
-        .chars()
-        .any(|c| !(c.is_ascii_alphanumeric() || "_-".contains(c)))
-    {
-        return Err("SSH username contains unsupported characters".into());
-    }
-    let port = port.ok_or_else(|| "SSH port must be between 1 and 65535".to_string())?;
+    let grpc_port = grpc_port.ok_or_else(|| "gRPC port must be between 1 and 65535".to_string())?;
     let profile = ServerProfile {
         name: name.into(),
-        host: host.into(),
-        port,
-        username: username.into(),
-        key_path: key_path.into(),
+        wireguard_address: wireguard_address.into(),
+        grpc_port,
     };
-    if app
-        .profiles
-        .iter()
-        .any(|item| item.host == profile.host && item.port == profile.port)
-    {
-        return Err("This host and port are already registered".into());
+    if app.profiles.iter().any(|item| {
+        item.wireguard_address == profile.wireguard_address && item.grpc_port == profile.grpc_port
+    }) {
+        return Err("This WireGuard address and gRPC port are already registered".into());
     }
     Ok(profile)
 }

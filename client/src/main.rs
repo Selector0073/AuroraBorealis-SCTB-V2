@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 mod app;
 mod backend;
 mod ui;
@@ -66,8 +68,6 @@ fn restore_terminal(terminal: &mut Terminal<CrosstermBackend<io::Stdout>>) -> Ap
 fn run_app(terminal: &mut Terminal<CrosstermBackend<io::Stdout>>) -> AppResult<()> {
     let mut app = App::default();
     loop {
-        app.poll_registration();
-        app.poll_service_creation();
         terminal.draw(|frame| draw(frame, &mut app))?;
         if event::poll(Duration::from_millis(200))? {
             match event::read()? {

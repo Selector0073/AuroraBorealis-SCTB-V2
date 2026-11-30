@@ -1,4 +1,4 @@
-use super::{App, MetricTarget, Page, SERVERS, server_target, service_target};
+use super::{App, MetricTarget, Page, service_target};
 use crate::validators::{self, FormKind, FormState};
 use crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEventKind};
 use ratatui::layout::Position;
@@ -35,18 +35,12 @@ impl App {
             KeyCode::Char('?') => self.show_help = !self.show_help,
             KeyCode::Char('a') if self.page == Page::Servers => {
                 self.notice = None;
-                if self.registration_rx.is_some() {
-                    self.notice = Some("Server addition is already in progress".into());
-                } else {
-                    self.form = Some(FormState::server());
-                }
+                self.form = Some(FormState::server());
             }
             KeyCode::Char('a') if self.page == Page::Services => {
                 self.notice = None;
-                if self.service_rx.is_some() {
-                    self.notice = Some("Service creation is already in progress".into());
-                } else if self.profiles.is_empty() {
-                    self.notice = Some("Add an SSH-connected server first".into());
+                if self.profiles.is_empty() {
+                    self.notice = Some("Add a server profile first".into());
                 } else {
                     self.form = Some(FormState::service());
                 }
@@ -69,9 +63,6 @@ impl App {
     fn handle_form_key(&mut self, code: KeyCode) {
         if code == KeyCode::Esc {
             self.form = None;
-            return;
-        }
-        if self.registration_rx.is_some() || self.service_rx.is_some() {
             return;
         }
         if matches!(code, KeyCode::Tab | KeyCode::Enter) {
@@ -126,28 +117,23 @@ impl App {
 
     fn open_selected_popup(&mut self) {
         self.popup_target = match self.page {
-            Page::Servers if self.selected < SERVERS.len() => Some(server_target(self.selected)),
-            Page::Servers if self.selected < SERVERS.len() + self.profiles.len() => {
-                let profile = &self.profiles[self.selected - SERVERS.len()];
+            Page::Servers if self.selected < self.profiles.len() => {
+                let profile = &self.profiles[self.selected];
                 Some(MetricTarget {
                     kind: "Server",
                     name: profile.name.clone(),
-                    metrics: [0.0, 0.0, 0.0],
                 })
             }
             Page::Services if self.selected < self.services.len() => {
                 Some(service_target(&self.services[self.selected]))
             }
             Page::Metrics => {
-                let server_count = SERVERS.len() + self.profiles.len();
-                if self.selected < SERVERS.len() {
-                    self.metric_target = Some(server_target(self.selected));
-                } else if self.selected < server_count {
-                    let profile = &self.profiles[self.selected - SERVERS.len()];
+                let server_count = self.profiles.len();
+                if self.selected < server_count {
+                    let profile = &self.profiles[self.selected];
                     self.metric_target = Some(MetricTarget {
                         kind: "Server",
                         name: profile.name.clone(),
-                        metrics: [0.0, 0.0, 0.0],
                     });
                 } else if let Some(service) = self.services.get(self.selected - server_count) {
                     self.metric_target = Some(service_target(service));
@@ -173,11 +159,15 @@ impl App {
 
     fn move_selection(&mut self, delta: isize) {
         let count = match self.page {
-            Page::Servers => SERVERS.len() + self.profiles.len(),
+            Page::Servers => self.profiles.len(),
             Page::Services => self.services.len(),
-            Page::Metrics => SERVERS.len() + self.profiles.len() + self.services.len(),
+            Page::Metrics => self.profiles.len() + self.services.len(),
             _ => return,
         };
+        if count == 0 {
+            self.selected = 0;
+            return;
+        }
         self.selected = (self.selected as isize + delta).clamp(0, count as isize - 1) as usize;
     }
 
@@ -237,7 +227,7 @@ impl App {
                     if area.contains(position) && event.row >= self.list_start_y {
                         let row = (event.row - self.list_start_y) as usize;
                         let count = if self.page == Page::Servers {
-                            SERVERS.len() + self.profiles.len()
+                            self.profiles.len()
                         } else {
                             self.services.len()
                         };
