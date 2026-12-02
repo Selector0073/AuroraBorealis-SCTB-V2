@@ -48,8 +48,9 @@ docs-arbiter: cleaner
 	nim buildIndex -o:$(DOC_DIR)/theindex.html $(DOC_DIR)
 	@echo "Готово: $(DOC_DIR)/theindex.html"
 
-release-arbiter: cleaner
+release-arbiter:
 	@echo "Creating arbiter release..."
+	@rm -rf release-arbiter
 	@mkdir release-arbiter
 	@cp -a arbiter/scripts/. release-arbiter/
 	@echo "Building arbiter..."
@@ -71,14 +72,24 @@ arbiter-test-run: release-arbiter
 
 
 
-release-app: cleaner
-	@echo "Not ready"
+release-app:
+	@echo "Building app release..."
+	@rm -rf release-app
+	@cd client && cargo build --release
+	@mkdir -p release-app
+	@cp client/target/release/aurora-client release-app/
+	@cp client/target/release/aurora-connector release-app/
+	@echo "App release created successfully"
+
+connector-keygen:
+	@echo "Generating a client identity for the arbiter connector..."
+	@cd client && cargo run --release --bin aurora-connector -- keygen
 
 app-run:
 	@cd client && cargo run
 
-app-test: 
-	@cd client && cargo clippy
+app-test:
+	@cd client && cargo test && cargo clippy --all-targets -- -D warnings
 
 
 

@@ -127,28 +127,28 @@ proc unpack_update() =
 
 
 proc update*() =
-    try:
-        if is_need_update():
-            let newVersion = get_latest_version()
+    if is_need_update():
+        let newVersion = get_latest_version()
 
-            let downloaded = download_latest()
+        let downloaded = download_latest()
 
-            moveFile(downloaded, "latest" / OUTPUT_FILE)
+        moveFile(downloaded, "latest" / OUTPUT_FILE)
 
-            unpack_update()
+        unpack_update()
 
-            update_conf("version", newVersion)
+        update_conf("version", newVersion)
 
-            removeDir("latest")
+        removeDir("latest")
 
-            echo &"Updated to {newVersion}"
-        else:
-            echo "Already up to date"
-    except CatchableError as e:
-        stderr.writeLine "Update failed: " & e.msg
-        quit(1)
+        echo &"Updated to {newVersion}"
+    else:
+        echo "Already up to date"
 
 
 
 when isMainModule:
-    update()
+    try:
+        update()
+    except CatchableError as e:
+        stderr.writeLine "Update failed: " & e.msg
+        quit(1)

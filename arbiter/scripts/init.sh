@@ -116,6 +116,12 @@ processes=
 last_metric_clean=0
 metric_max_age_sec=${metric_max_age_sec}
 interval_min=${interval_min}
+# Connector (client command channel). Set connector_allow_file to a file of
+# client public keys, one per line; the connector refuses to start with none.
+connector_bind=0.0.0.0
+connector_port=7447
+connector_identity=/root/.connector/server.key
+connector_allow_file=/root/.connector/allowed_keys
 EOF
 fi
 
@@ -304,6 +310,13 @@ mkdir -p "${CONFIG_FOLDER_PATH}"
 mv -f config.toml "${CONFIG_FOLDER_PATH}"
 
 #* The arbiter processes were already enabled above - just make sure they are up.
+#*
+#* The connector exits non-zero rather than listening without an allowlist, so
+#* make sure the directory it reads exists; the operator drops client public
+#* keys into allowed_keys afterwards. Without this a fresh install would
+#* restart-loop until they did.
+mkdir -p /root/.connector
+touch /root/.connector/allowed_keys
 systemctl restart connector.service || true
 
 echo

@@ -18,7 +18,13 @@ impl FormState {
     pub(crate) fn server() -> Self {
         Self {
             kind: FormKind::Server,
-            fields: vec![String::new(), "10.8.0.1".into(), "8443".into()],
+            // name, address, port, server pin
+            fields: vec![
+                String::new(),
+                "10.8.0.1".into(),
+                "7447".into(),
+                String::new(),
+            ],
             active: 0,
             error: None,
         }
